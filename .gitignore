@@ -1,0 +1,7 @@
+test_reg_file/tcl*
+test_reg_file/*.ucdb
+test_reg_file/*.mpf
+test_reg_file/*.mti
+test_reg_file/*.wlf
+test_reg_file/work
+test_reg_file/spi_uvm
