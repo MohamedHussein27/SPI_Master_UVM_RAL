@@ -38,8 +38,8 @@ package apb_test_pkg;
             reset_check_seq = spi_reg_reset_check_seq::type_id::create("reset_check_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             reset_check_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
@@ -59,8 +59,8 @@ package apb_test_pkg;
             readback_seq = spi_rw_readback_seq::type_id::create("readback_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             readback_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
@@ -80,8 +80,8 @@ package apb_test_pkg;
             status_seq = spi_status_check_seq::type_id::create("status_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             status_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
@@ -101,8 +101,8 @@ package apb_test_pkg;
             int_stat_seq = spi_int_stat_seq::type_id::create("int_stat_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             int_stat_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
@@ -122,8 +122,8 @@ package apb_test_pkg;
             fifo_seq = spi_tx_rx_fifo_seq::type_id::create("fifo_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             fifo_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
@@ -143,8 +143,8 @@ package apb_test_pkg;
             en_flush_seq = spi_ctrl_en_flush_seq::type_id::create("en_flush_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             en_flush_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
@@ -176,8 +176,8 @@ package apb_test_pkg;
             main_seq        = spi_main_transfer_seq::type_id::create("main_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             // Assumes inherited reset_seq from apb_base_test is already built
             reset_check_seq.start(env.apb_agt.sqr); reset_seq.start(env.apb_agt.sqr);
@@ -204,8 +204,8 @@ package apb_test_pkg;
             hw_reset_seq = uvm_reg_hw_reset_seq::type_id::create("hw_reset_seq", this);
         endfunction
 
-        task run_phase(uvm_phase phase);
-            super.run_phase(phase); 
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
             phase.raise_objection(this);
             hw_reset_seq.model = env.reg_model;
             hw_reset_seq.start(env.apb_agt.sqr);
