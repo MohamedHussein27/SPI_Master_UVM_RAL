@@ -385,6 +385,13 @@ package spi_seq_pkg;
     //   This means the comparison is always rdata == get_mirrored_value(),
     //   which the scoreboard also confirms independently.
     // =========================================================================
+    c// =========================================================================
+    // spi_status_check_seq (FIXED FOR VOLATILE=1)
+    //
+    // STATUS is volatile=1. The mirror is not reliable for hardware-driven flags.
+    // We strictly use the PRDATA (rdata) from frontdoor reads and compare it 
+    // directly against expected functional values.
+    // =========================================================================
     class spi_status_check_seq extends spi_base_seq;
         `uvm_object_utils(spi_status_check_seq)
 
@@ -392,18 +399,11 @@ package spi_seq_pkg;
             super.new(name);
         endfunction
 
-        // Check specific STATUS bits by name, comparing PRDATA against mirror
+        // Check specific STATUS bits by name, comparing ONLY against PRDATA
         function void check_status_bit(string reg_name,
                                         uvm_reg_data_t rdata_in,
-                                        uvm_reg_data_t mirror_val,
                                         int bit_pos,
                                         logic exp_val);
-            // First: PRDATA vs mirror must match (volatile=0 guarantee)
-            if (rdata_in[bit_pos] !== mirror_val[bit_pos])
-                `uvm_error("STATUS_CHK",
-                    $sformatf("MIRROR FAIL  STATUS[%0d]  PRDATA=%0b  mirror=%0b",
-                        bit_pos, rdata_in[bit_pos], mirror_val[bit_pos]))
-            // Second: the bit must equal the functionally expected value
             if (rdata_in[bit_pos] !== exp_val)
                 `uvm_error("STATUS_CHK",
                     $sformatf("STATUS[%0d] FAIL  got=%0b  exp=%0b  (STATUS=0x%08h)",
@@ -416,44 +416,41 @@ package spi_seq_pkg;
 
         task body();
             spi_reg_block  rm;
-            uvm_reg_data_t mirror_val;
             get_model();
             rm = spi_model();
             `uvm_info("STATUS_CHK", "=== STATUS register checks ===", UVM_LOW)
 
-            // ── Reset values — mirror valid because volatile=0 ────────────
+            // ── Reset values ──────────────────────────────────────────────
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS reset read")
-            mirror_val = rm.STATUS.get_mirrored_value(); // == rdata after read
-            check_status_bit("RX_EMPTY", rdata, mirror_val, 4, 1'b1);
-            check_status_bit("TX_EMPTY", rdata, mirror_val, 2, 1'b1);
-            check_status_bit("BUSY",     rdata, mirror_val, 0, 1'b0);
-            check_status_bit("TX_FULL",  rdata, mirror_val, 1, 1'b0);
-            check_status_bit("RX_FULL",  rdata, mirror_val, 3, 1'b0);
+            
+            check_status_bit("RX_EMPTY", rdata, 4, 1'b1);
+            check_status_bit("TX_EMPTY", rdata, 2, 1'b1);
+            check_status_bit("BUSY",     rdata, 0, 1'b0);
+            check_status_bit("TX_FULL",  rdata, 1, 1'b0);
+            check_status_bit("RX_FULL",  rdata, 3, 1'b0);
 
             // ── Enable and fill TX FIFO — check TX_FULL (R11) ─────────────
-            rm.CLK_DIV.write(status, 32'h3,         UVM_FRONTDOOR);
-            rm.CTRL   .write(status, 32'h0000_0023, UVM_FRONTDOOR);
+            rm.CLK_DIV.write(status, 32'h3,         UVM_FRONTDOOR); // SCLK = PCLK/8
+            rm.CTRL   .write(status, 32'h0000_0023, UVM_FRONTDOOR); // EN, MSTR, loopback
             rm.SS_CTRL.write(status, 32'h0000_0001, UVM_FRONTDOOR);
             for (int i = 0; i < 8; i++)
                 rm.TX_DATA.write(status, 32'hA0 + i, UVM_FRONTDOOR);
 
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS after 8 pushes")
-            mirror_val = rm.STATUS.get_mirrored_value();
-            check_status_bit("TX_FULL", rdata, mirror_val, 1, 1'b1);
+            check_status_bit("TX_FULL", rdata, 1, 1'b1);
 
             // ── Wait for completion — BUSY=0, TX_EMPTY=1 (R7) ─────────────
             wait_done(rm);
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS after done")
-            mirror_val = rm.STATUS.get_mirrored_value();
-            check_status_bit("BUSY",     rdata, mirror_val, 0, 1'b0);
-            check_status_bit("TX_EMPTY", rdata, mirror_val, 2, 1'b1);
+            check_status_bit("BUSY",     rdata, 0, 1'b0);
+            check_status_bit("TX_EMPTY", rdata, 2, 1'b1);
 
             // ── RX_FULL after 8 loopback transfers (R12) ──────────────────
-            mirror_val = rm.STATUS.get_mirrored_value(); // already updated above
-            check_status_bit("RX_FULL", rdata, mirror_val, 3, 1'b1);
+            // Since we just read STATUS in wait_done, we can reuse rdata
+            check_status_bit("RX_FULL", rdata, 3, 1'b1);
 
             // ── TX_OVF sticky bit (R13) ───────────────────────────────────
             // Refill to full then overflow
@@ -461,19 +458,19 @@ package spi_seq_pkg;
             for (int i = 0; i < 8; i++)
                 rm.TX_DATA.write(status, 32'hB0 + i, UVM_FRONTDOOR);
             rm.TX_DATA.write(status, 32'hFF, UVM_FRONTDOOR); // 9th = overflow
+            
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS TX_OVF read")
-            mirror_val = rm.STATUS.get_mirrored_value();
-            check_status_bit("TX_OVF", rdata, mirror_val, 5, 1'b1);
+            check_status_bit("TX_OVF", rdata, 5, 1'b1);
 
             // TX_OVF is sticky — clear via INT_STAT W1C (not via STATUS write)
             rm.INT_STAT.write(status, 32'h0000_0004, UVM_FRONTDOOR);
+            
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS after OVF clear")
-            mirror_val = rm.STATUS.get_mirrored_value();
-            check_status_bit("TX_OVF_cleared", rdata, mirror_val, 5, 1'b0);
+            check_status_bit("TX_OVF_cleared", rdata, 5, 1'b0);
 
-            // Cleanup
+            // ── Cleanup ───────────────────────────────────────────────────
             wait_done(rm);
             rm.SS_CTRL.write(status, 32'h0, UVM_FRONTDOOR);
             for (int i = 0; i < 8; i++) rm.RX_DATA.read(status, rdata, UVM_FRONTDOOR);
@@ -481,6 +478,7 @@ package spi_seq_pkg;
             rm.SS_CTRL.write(status, 32'h0, UVM_FRONTDOOR);
             for (int i = 0; i < 8; i++) rm.RX_DATA.read(status, rdata, UVM_FRONTDOOR);
             rm.CTRL.write(status, 32'h0, UVM_FRONTDOOR);
+            
             `uvm_info("STATUS_CHK", "=== STATUS complete ===", UVM_LOW)
         endtask
     endclass
