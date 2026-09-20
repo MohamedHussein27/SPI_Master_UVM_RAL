@@ -58,7 +58,7 @@ package spi_seq_pkg;
 
         function spi_reg_block spi_model();
             spi_reg_block m;
-            if (!$cast(m, model))
+            if (!$cast(m, model)) // csdtimg ( making m = model that is in the configuration object)
                 `uvm_fatal(get_full_name(), "model is not spi_reg_block")
             return m;
         endfunction
@@ -385,7 +385,7 @@ package spi_seq_pkg;
     //   This means the comparison is always rdata == get_mirrored_value(),
     //   which the scoreboard also confirms independently.
     // =========================================================================
-    c// =========================================================================
+    // =========================================================================
     // spi_status_check_seq (FIXED FOR VOLATILE=1)
     //
     // STATUS is volatile=1. The mirror is not reliable for hardware-driven flags.
@@ -544,16 +544,28 @@ package spi_seq_pkg;
             else
                 `uvm_info("INT_STAT", "R16 PASS: INT_STAT set, IRQ=0 confirmed by SB", UVM_LOW)
 
-            // TX_OVF (bit[2], R13)
+            // ── TX_OVF (bit[2], R13) - RACE-FREE VERSION ──────────────────
             rm.INT_EN  .write(status, 32'h001F, UVM_FRONTDOOR);
             rm.INT_STAT.write(status, 32'h001F, UVM_FRONTDOOR);
-            for (int i = 0; i < 8; i++) rm.TX_DATA.write(status, 32'hCC, UVM_FRONTDOOR);
-            rm.TX_DATA.write(status, 32'hDD, UVM_FRONTDOOR);
+            
+            // 1. FREEZE THE CORE: Set EN=0 (but keep MSTR=1 and LOOPBACK=1)
+            // 0x22 = 0010_0010 (Bit 0 is EN, Bit 1 is MSTR, Bit 5 is LOOPBACK)
+            rm.CTRL.write(status, 32'h0000_0022, UVM_FRONTDOOR); 
+            
+            // 2. BLAST THE FIFO: Push 9 bytes. The FSM is frozen, so it cannot pop.
+            for (int i = 0; i < 8; i++) 
+                rm.TX_DATA.write(status, 32'hCC, UVM_FRONTDOOR);
+            rm.TX_DATA.write(status, 32'hDD, UVM_FRONTDOOR); // 9th byte = guaranteed overflow
+
+            // 3. CHECK THE ALARM: Verify INT_STAT trapped the overflow
             rm.INT_STAT.read(status, stat_val, UVM_FRONTDOOR);
             if (!stat_val[2])
-                `uvm_error("INT_STAT", "R13 FAIL: TX_OVF not in INT_STAT")
+                `uvm_error("INT_STAT", "R13 FAIL: TX_OVF not in INT_STAT (Race-free test)")
             else
-                `uvm_info("INT_STAT", "R13 PASS: TX_OVF set", UVM_LOW)
+                `uvm_info("INT_STAT", "R13 PASS: TX_OVF set successfully", UVM_LOW)
+
+            // 4. UNFREEZE THE CORE: Set EN=1 so the FIFO can actually drain
+            rm.CTRL.write(status, 32'h0000_0023, UVM_FRONTDOOR);
 
             wait_done(rm);
             rm.SS_CTRL .write(status, 32'h0,    UVM_FRONTDOOR);
