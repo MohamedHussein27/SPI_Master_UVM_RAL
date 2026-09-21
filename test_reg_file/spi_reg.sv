@@ -21,6 +21,9 @@ package spi_regs_pkg;
     // [7:6] WIDTH   [5] LOOPBACK   [4] LSB_FIRST
     // [3:2] MODE    [1] MSTR       [0] EN
     // =========================================================================
+    // =========================================================================
+    // CTRL  0x00  R/W  reset=0x00000000
+    // =========================================================================
     class spi_ctrl_reg extends uvm_reg;
         `uvm_object_utils(spi_ctrl_reg)
  
@@ -32,7 +35,6 @@ package spi_regs_pkg;
         rand uvm_reg_field WIDTH;
  
         function new(string name = "spi_ctrl_reg");
-            // 32-bit register, no built-in coverage model
             super.new(name, 32, UVM_NO_COVERAGE);
         endfunction
  
@@ -43,13 +45,22 @@ package spi_regs_pkg;
             LSB_FIRST = uvm_reg_field::type_id::create("LSB_FIRST");
             LOOPBACK  = uvm_reg_field::type_id::create("LOOPBACK");
             WIDTH     = uvm_reg_field::type_id::create("WIDTH");
-            //          (parent, size, lsb, access, volatile, reset, has_reset, is_rand, ind_accessible)
+
             EN       .configure(this, 1, 0, "RW", 0, 1'b0, 1, 1, 0);
             MSTR     .configure(this, 1, 1, "RW", 0, 1'b0, 1, 1, 0);
             MODE     .configure(this, 2, 2, "RW", 0, 2'b0, 1, 1, 0);
             LSB_FIRST.configure(this, 1, 4, "RW", 0, 1'b0, 1, 1, 0);
             LOOPBACK .configure(this, 1, 5, "RW", 0, 1'b0, 1, 1, 0);
             WIDTH    .configure(this, 2, 6, "RW", 0, 2'b0, 1, 1, 0);
+
+            // ── Backdoor Slices: Map UVM fields directly to RTL variables ──
+            // Arguments: ("RTL_signal_name", starting_bit_in_RTL, bit_width)
+            EN       .add_hdl_path_slice("ctrl_en", 0, 1);
+            MSTR     .add_hdl_path_slice("ctrl_mstr", 0, 1);
+            MODE     .add_hdl_path_slice("ctrl_mode", 0, 2);
+            LSB_FIRST.add_hdl_path_slice("ctrl_lsb_first", 0, 1);
+            LOOPBACK .add_hdl_path_slice("ctrl_loopback", 0, 1);
+            WIDTH    .add_hdl_path_slice("ctrl_width", 0, 2);
         endfunction
     endclass
  
@@ -170,8 +181,13 @@ package spi_regs_pkg;
         function void build();
             SS_EN  = uvm_reg_field::type_id::create("SS_EN");
             SS_VAL = uvm_reg_field::type_id::create("SS_VAL");
+
             SS_EN .configure(this, 4, 0, "RW", 0, 4'h0, 1, 1, 0);
             SS_VAL.configure(this, 4, 4, "RW", 0, 4'h0, 1, 1, 0);
+
+            // ── Backdoor Slices ──
+            SS_EN .add_hdl_path_slice("ss_en", 0, 4);
+            SS_VAL.add_hdl_path_slice("ss_val", 0, 4);
         endfunction
     endclass
  
