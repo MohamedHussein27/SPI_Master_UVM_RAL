@@ -596,14 +596,37 @@ package spi_seq_pkg;
             rm = spi_model();
             `uvm_info("FIFO_SEQ", "=== TX/RX FIFO ===", UVM_LOW)
 
+            // ── Safely fill the RX FIFO using EN toggling ─────────────
             rm.CLK_DIV.write(status, 32'h3,         UVM_FRONTDOOR);
-            rm.CTRL   .write(status, 32'h0000_0023, UVM_FRONTDOOR);
+            // 1. FREEZE CORE: EN=0 (but keep MSTR=1, LOOPBACK=1)
+            rm.CTRL   .write(status, 32'h0000_0022, UVM_FRONTDOOR);
             rm.SS_CTRL.write(status, 32'h0000_0001, UVM_FRONTDOOR);
+            
+            // 2. Safely push 8 bytes without race conditions
             for (int i = 0; i < 8; i++) begin
                 tx_data[i] = 32'hA0 + i;
                 rm.TX_DATA.write(status, tx_data[i], UVM_FRONTDOOR);
             end
-            wait_done(rm);
+
+            // 3. UNFREEZE CORE: Let the hardware transfer all 8 bytes
+            rm.CTRL.write(status, 32'h0000_0023, UVM_FRONTDOOR);
+            wait_done(rm); 
+            // At this point, TX is empty, and RX is 100% full.
+
+            // ── Force and check RX_OVF ────────────────────────────────
+            // 4. FREEZE again, push 1 more byte, UNFREEZE to trigger overflow
+            rm.CTRL.write(status, 32'h0000_0022, UVM_FRONTDOOR);
+            rm.TX_DATA.write(status, 32'hFF, UVM_FRONTDOOR);
+            rm.CTRL.write(status, 32'h0000_0023, UVM_FRONTDOOR);
+            wait_done(rm); 
+
+            // 5. Check STATUS for RX_OVF (Bit 6) BEFORE reading RX_DATA
+            rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
+            if (!rdata[6])
+                `uvm_error("FIFO_SEQ", "FAIL: RX_OVF not set after 9th loopback byte")
+            else
+                `uvm_info("FIFO_SEQ", "PASS: RX_OVF set successfully", UVM_LOW)
+
             rm.SS_CTRL.write(status, 32'h0, UVM_FRONTDOOR);
 
             // R10: volatile=1 → compare rdata against tx_data directly
@@ -626,10 +649,8 @@ package spi_seq_pkg;
             else
                 `uvm_info("FIFO_SEQ", "R15 PASS: empty RX=0", UVM_LOW)
 
-            // STATUS volatile=0 → compare against mirror
+            // STATUS volatile=1 → Use rdata directly, NEVER use mirror!
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
-            if (rdata[6] !== rm.STATUS.get_mirrored_value()[6])
-                `uvm_error("FIFO_SEQ", "STATUS mirror mismatch on RX_OVF bit")
             if (rdata[6])
                 `uvm_error("FIFO_SEQ", "R15 FAIL: RX_OVF set by empty read")
             else
