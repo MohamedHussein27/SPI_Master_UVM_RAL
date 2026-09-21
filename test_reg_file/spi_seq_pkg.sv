@@ -826,7 +826,8 @@ package spi_seq_pkg;
     endclass
 
     // =========================================================================
-    // spi_backdoor_seq — all lines commented, enable with +define+BACKDOOR_ENABLE
+    // spi_backdoor_seq 
+    // Demonstrates UVM_BACKDOOR vs peek/poke stealth mechanics
     // =========================================================================
     class spi_backdoor_seq extends spi_base_seq;
         `uvm_object_utils(spi_backdoor_seq)
@@ -839,15 +840,47 @@ package spi_seq_pkg;
 `ifdef BACKDOOR_ENABLE
             spi_reg_block  rm;
             uvm_reg_data_t bd_rd;
+            uvm_reg_data_t mirror_val;
+            
             get_model();
             rm = spi_model();
-            // rm.CTRL.write(status, 32'h0023, UVM_BACKDOOR);
-            // rm.CTRL.read (status, bd_rd,    UVM_BACKDOOR);
-            // rm.CTRL.read (status, rdata,    UVM_FRONTDOOR);
-            // if (rdata !== bd_rd)
-            //     `uvm_error("BACKDOOR", "frontdoor != backdoor")
-            // rm.CLK_DIV.write(status, 32'h00FF, UVM_BACKDOOR);
-            // rm.STATUS.read (status, bd_rd,  UVM_BACKDOOR);  // zero-time STATUS read
+            `uvm_info("BACKDOOR", "=== Starting Backdoor & Peek/Poke Tests ===", UVM_LOW)
+
+            // 1. Standard Backdoor Write (Updates Mirror)
+            rm.CTRL.write(status, 32'h0023, UVM_BACKDOOR);
+            rm.CTRL.read(status, bd_rd, UVM_BACKDOOR);
+            
+            if (rm.CTRL.get_mirrored_value() !== bd_rd)
+                `uvm_error("BACKDOOR", "FAIL: UVM_BACKDOOR write did not update mirror!")
+            else
+                `uvm_info("BACKDOOR", "PASS: UVM_BACKDOOR synced with mirror", UVM_LOW)
+
+            // 2. Frontdoor Read to confirm physical hardware actually changed
+            rm.CTRL.read(status, rdata, UVM_FRONTDOOR);
+            if (rdata !== bd_rd)
+                `uvm_error("BACKDOOR", "FAIL: Frontdoor data doesn't match backdoor write!")
+
+            // 3. The Poke/Peek Stealth Test (Bypasses Mirror)
+            // Let's force a crazy value into CLK_DIV without UVM knowing
+            rm.CLK_DIV.poke(status, 32'hDEAD_BEEF);
+            
+            // Read it back silently
+            rm.CLK_DIV.peek(status, bd_rd);
+            if (bd_rd !== 32'hDEAD_BEEF)
+                `uvm_error("POKE", "FAIL: Poke did not reach the RTL!")
+                
+            // Prove the mirror is completely unaware of the Poke
+            mirror_val = rm.CLK_DIV.get_mirrored_value();
+            if (mirror_val == 32'hDEAD_BEEF)
+                `uvm_error("POKE", "FAIL: Poke accidentally updated the mirror!")
+            else
+                `uvm_info("POKE", $sformatf("PASS: Stealth successful. RTL=0x%08h, Mirror=0x%08h", bd_rd, mirror_val), UVM_LOW)
+
+            // Clean up using frontdoor
+            rm.CTRL.write(status, 32'h0, UVM_FRONTDOOR);
+            rm.CLK_DIV.write(status, 32'h0, UVM_FRONTDOOR);
+            
+            `uvm_info("BACKDOOR", "=== Backdoor Tests Complete ===", UVM_LOW)
 `else
             `uvm_info("BACKDOOR", "Skipped — compile with +define+BACKDOOR_ENABLE", UVM_LOW)
 `endif
