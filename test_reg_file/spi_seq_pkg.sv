@@ -663,7 +663,7 @@ package spi_seq_pkg;
 
     // =========================================================================
     // spi_ctrl_en_flush_seq  —  R3
-    // UNCHANGED: uses STATUS rdata and mirror comparison (volatile=0)
+    // STATUS is volatile=1, so we strictly use PRDATA (rdata) for all checks.
     // =========================================================================
     class spi_ctrl_en_flush_seq extends spi_base_seq;
         `uvm_object_utils(spi_ctrl_en_flush_seq)
@@ -674,7 +674,6 @@ package spi_seq_pkg;
 
         task body();
             spi_reg_block  rm;
-            uvm_reg_data_t mirror_val;
             get_model();
             rm = spi_model();
             `uvm_info("EN_FLUSH", "=== R3: EN=0 flush ===", UVM_LOW)
@@ -682,25 +681,31 @@ package spi_seq_pkg;
             rm.CLK_DIV.write(status, 32'h3,         UVM_FRONTDOOR);
             rm.CTRL   .write(status, 32'h0000_0023, UVM_FRONTDOOR);
             rm.SS_CTRL.write(status, 32'h0000_0001, UVM_FRONTDOOR);
+            
+            // Push data into the active core
             rm.TX_DATA.write(status, 32'h11,        UVM_FRONTDOOR);
             rm.TX_DATA.write(status, 32'h22,        UVM_FRONTDOOR);
             rm.TX_DATA.write(status, 32'h33,        UVM_FRONTDOOR);
 
+            // Abort the transfer and flush FIFOs
             rm.CTRL.write(status, 32'h0, UVM_FRONTDOOR);
 
+            // Read live physical state
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS after EN=0")
-            mirror_val = rm.STATUS.get_mirrored_value();
 
-            if (!rdata[2] || !mirror_val[2])
+            // Check physical hardware response directly
+            if (!rdata[2])
                 `uvm_error("EN_FLUSH", "R3 FAIL: TX_EMPTY not set after EN=0")
             else
                 `uvm_info("EN_FLUSH", "R3 PASS: TX_EMPTY=1", UVM_LOW)
-            if (!rdata[4] || !mirror_val[4])
+                
+            if (!rdata[4])
                 `uvm_error("EN_FLUSH", "R3 FAIL: RX_EMPTY not set after EN=0")
             else
                 `uvm_info("EN_FLUSH", "R3 PASS: RX_EMPTY=1", UVM_LOW)
-            if (rdata[0] || mirror_val[0])
+                
+            if (rdata[0])
                 `uvm_error("EN_FLUSH", "R3 FAIL: BUSY still set after EN=0")
             else
                 `uvm_info("EN_FLUSH", "R3 PASS: BUSY=0", UVM_LOW)
