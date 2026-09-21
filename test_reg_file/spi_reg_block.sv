@@ -12,34 +12,35 @@
 // needs to exist and the sequencer is inside the agent — neither belongs
 // in the reg_block itself.
 // =============================================================================
+// =========================================================================
+// spi_reg_block_pkg.sv  —  uvm_reg_block for spi_master
+// =========================================================================
 package spi_reg_block_pkg;
     import uvm_pkg::*;
     import spi_regs_pkg::*;
     `include "uvm_macros.svh"
- 
+    
     class spi_reg_block extends uvm_reg_block;
         `uvm_object_utils(spi_reg_block)
- 
-        // ── Register handles (one per spec §3 entry) ──────────────────────
+    
         rand spi_ctrl_reg     CTRL;
-             spi_status_reg   STATUS;    // RO — no rand
-             spi_tx_data_reg  TX_DATA;   // WO — rand but FIFO push port
-             spi_rx_data_reg  RX_DATA;   // RO — no rand
+                spi_status_reg   STATUS;   
+                spi_tx_data_reg  TX_DATA;  
+                spi_rx_data_reg  RX_DATA;  
         rand spi_clk_div_reg  CLK_DIV;
         rand spi_ss_ctrl_reg  SS_CTRL;
         rand spi_int_en_reg   INT_EN;
-             spi_int_stat_reg INT_STAT;  // W1C — HW-driven, no rand
+                spi_int_stat_reg INT_STAT; 
         rand spi_delay_reg    DELAY;
- 
-        // ── The single APB register map ────────────────────────────────────
+    
         uvm_reg_map apb_map;
- 
+    
         function new(string name = "spi_reg_block");
             super.new(name, UVM_NO_COVERAGE);
         endfunction
- 
+    
         function void build();
-            // ── Create and configure every register ───────────────────────
+            // ── Create every register ─────────────────────────────────────
             CTRL     = spi_ctrl_reg    ::type_id::create("CTRL");
             STATUS   = spi_status_reg  ::type_id::create("STATUS");
             TX_DATA  = spi_tx_data_reg ::type_id::create("TX_DATA");
@@ -49,25 +50,30 @@ package spi_reg_block_pkg;
             INT_EN   = spi_int_en_reg  ::type_id::create("INT_EN");
             INT_STAT = spi_int_stat_reg::type_id::create("INT_STAT");
             DELAY    = spi_delay_reg   ::type_id::create("DELAY");
- 
-            // configure(parent_block, reg_map_hdl_path, unmapped)
-            // hdl_path "" — we use hierarchical backdoor separately if needed
-            CTRL    .configure(this, null, "");   CTRL    .build();
-            STATUS  .configure(this, null, "");   STATUS  .build();
-            TX_DATA .configure(this, null, "");   TX_DATA .build();
-            RX_DATA .configure(this, null, "");   RX_DATA .build();
-            CLK_DIV .configure(this, null, "");   CLK_DIV .build();
-            SS_CTRL .configure(this, null, "");   SS_CTRL .build();
-            INT_EN  .configure(this, null, "");   INT_EN  .build();
-            INT_STAT.configure(this, null, "");   INT_STAT.build();
-            DELAY   .configure(this, null, "");   DELAY   .build();
- 
+    
+            // ── Register Configuration (.configure) ───────────────────────
+            // Argument 1: parent_block (always 'this' for top-level registers)
+            // Argument 2: reg_file_pointer (null because we use the block's map directly)
+            // Argument 3: hdl_path (the exact physical signal name in the RTL for backdoor access)
+            
+            // Group A: Direct physical registers (peek and poke will work perfectly)
+            CLK_DIV .configure(this, null, "clk_div");   
+            INT_EN  .configure(this, null, "int_en");    
+            INT_STAT.configure(this, null, "int_stat");  
+            DELAY   .configure(this, null, "delay_cfg"); 
+            
+            // Group B: Combinational wires (peek will work, but poke will FAIL)
+            CTRL    .configure(this, null, "ctrl_word");   
+            STATUS  .configure(this, null, "status_word"); 
+            SS_CTRL .configure(this, null, "ss_ctrl_word");
+            
+            // Group C: Unpacked memory arrays (requires custom FIFO backdoor handling)
+            TX_DATA .configure(this, null, "tx_mem");
+            RX_DATA .configure(this, null, "rx_mem");
+    
             // ── Build the APB map ─────────────────────────────────────────
-            // create_map(name, base_addr, n_bytes, endian, byte_addressing)
             apb_map = create_map("apb_map", 'h0, 4, UVM_LITTLE_ENDIAN, 1);
- 
-            // add_reg(reg_handle, offset, rights)
-            // Offsets from spec §3
+    
             apb_map.add_reg(CTRL,     'h00, "RW");
             apb_map.add_reg(STATUS,   'h04, "RO");
             apb_map.add_reg(TX_DATA,  'h08, "WO");
@@ -78,20 +84,15 @@ package spi_reg_block_pkg;
             apb_map.add_reg(INT_STAT, 'h1C, "RW");
             apb_map.add_reg(DELAY,    'h20, "RW");
 
-            // Add the base HDL path for the entire block 
+            // Base HDL path for the entire block (appended before the register strings)
             add_hdl_path("dut_wrapper.u_dut.u_regfile", "RTL");
             
- 
-            // Prevent any further structural changes
             lock_model();
         endfunction
- 
-        // ── Convenience: reset all register mirrors to spec reset values ──
-        // Call this after PRESETn deasserts in your reset sequence.
+    
         function void reset_model();
-            // uvm_reg_block::reset() walks all registers and resets mirrors
             this.reset("HARD");
         endfunction
- 
+    
     endclass
 endpackage
