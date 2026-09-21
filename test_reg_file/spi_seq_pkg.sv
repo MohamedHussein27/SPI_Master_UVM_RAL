@@ -750,6 +750,82 @@ package spi_seq_pkg;
     endclass
 
     // =========================================================================
+    // spi_protocol_sweep_seq 
+    //
+    // Tests end-to-end physical bus protocol features. 
+    // This sequence generates the APB stimulus. The actual verification 
+    // happens passively in the spi_monitor and scoreboard, which observe 
+    // the physical SCLK, MOSI, and MISO pins for correct waveform behavior.
+    // =========================================================================
+    class spi_protocol_sweep_seq extends spi_base_seq;
+        `uvm_object_utils(spi_protocol_sweep_seq)
+
+        function new(string name = "spi_protocol_sweep_seq");
+            super.new(name);
+        endfunction
+
+        task body();
+            spi_reg_block  rm;
+            uvm_reg_data_t ctrl_val;
+            uvm_reg_data_t tx_val;
+            
+            get_model();
+            rm = spi_model();
+            `uvm_info("PROTO_SWEEP", "=== Starting SPI Protocol Sweep ===", UVM_LOW)
+
+            // Set a standard clock divider (SCLK = PCLK/8)
+            rm.CLK_DIV.write(status, 32'h3, UVM_FRONTDOOR);
+
+            // Sweep through all 4 SPI Modes (CPOL / CPHA)
+            for (int mode = 0; mode < 4; mode++) begin
+                // Sweep through MSB First (0) and LSB First (1)
+                for (int lsb = 0; lsb < 2; lsb++) begin
+                    // Sweep through Widths: 0=8-bit, 1=16-bit, 2=32-bit (3 is reserved)
+                    for (int width = 0; width < 3; width++) begin
+                        
+                        // Construct the CTRL register dynamically
+                        ctrl_val = 32'h0;
+                        ctrl_val[0]   = 1'b1;       // EN
+                        ctrl_val[1]   = 1'b1;       // MSTR
+                        ctrl_val[3:2] = mode[1:0];  // MODE (0 to 3)
+                        ctrl_val[4]   = lsb[0];     // LSB (0 or 1)
+                        ctrl_val[5]   = 1'b1;       // LOOPBACK = 1 (to catch data in RX)
+                        ctrl_val[7:6] = width[1:0]; // WIDTH (0 to 2)
+
+                        // Assign a distinct payload based on the selected width
+                        if (width == 0)      tx_val = 32'h0000_00A5; // 8-bit
+                        else if (width == 1) tx_val = 32'h0000_BEEF; // 16-bit
+                        else                 tx_val = 32'hDEAD_BEEF; // 32-bit
+
+                        `uvm_info("PROTO_SWEEP", 
+                            $sformatf("Testing: Mode=%0d, LSB=%0d, Width=%0d (CTRL=0x%02h)", 
+                            mode, lsb, width, ctrl_val), UVM_LOW)
+
+                        // 1. Apply configuration and assert Slave Select
+                        rm.CTRL.write(status, ctrl_val, UVM_FRONTDOOR);
+                        rm.SS_CTRL.write(status, 32'h0000_0001, UVM_FRONTDOOR);
+                        
+                        // 2. Transmit the payload
+                        rm.TX_DATA.write(status, tx_val, UVM_FRONTDOOR);
+                        
+                        // 3. Wait for the SPI hardware to finish shifting the data
+                        wait_done(rm);
+                        
+                        // 4. Flush the looped-back data from the RX FIFO
+                        rm.RX_DATA.read(status, rdata, UVM_FRONTDOOR);
+                        
+                        // 5. Disable the core safely before the next loop iteration
+                        rm.CTRL.write(status, 32'h0, UVM_FRONTDOOR);
+                        rm.SS_CTRL.write(status, 32'h0, UVM_FRONTDOOR);
+                    end
+                end
+            end
+
+            `uvm_info("PROTO_SWEEP", "=== Protocol Sweep Complete ===", UVM_LOW)
+        endtask
+    endclass
+
+    // =========================================================================
     // spi_backdoor_seq — all lines commented, enable with +define+BACKDOOR_ENABLE
     // =========================================================================
     class spi_backdoor_seq extends spi_base_seq;
