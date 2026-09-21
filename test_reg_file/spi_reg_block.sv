@@ -62,10 +62,10 @@ package spi_reg_block_pkg;
             INT_STAT.configure(this, null, "int_stat");  
             DELAY   .configure(this, null, "delay_cfg"); 
             
-            // Group B: Combinational wires (peek will work, but poke will FAIL)
-            CTRL    .configure(this, null, "ctrl_word");   
-            STATUS  .configure(this, null, "status_word"); 
-            SS_CTRL .configure(this, null, "ss_ctrl_word");
+            // Group B: Combinational wires (Reverted to empty strings for slice mapping)
+            CTRL    .configure(this, null, "");   
+            STATUS  .configure(this, null, ""); 
+            SS_CTRL .configure(this, null, "");
             
             // Group C: Unpacked memory arrays (requires custom FIFO backdoor handling)
             TX_DATA .configure(this, null, "tx_mem");
