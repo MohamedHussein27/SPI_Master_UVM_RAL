@@ -101,10 +101,13 @@ package apb_coverage_collector_pkg;
             end
 
             forever begin
+                uvm_status_e   reg_status;
+                uvm_reg_data_t status_val;
+
                 // Wait for a transaction to complete on the bus
                 cov_fifo.get(apb_item_cov);
 
-                // 1. Ask the RAL for the currently mirrored hardware state
+                // 1. Ask the RAL for mirrored state for NON-VOLATILE registers
                 cg_mode      = reg_model.CTRL.MODE.get_mirrored_value();
                 cg_width     = reg_model.CTRL.WIDTH.get_mirrored_value();
                 cg_lsb_first = reg_model.CTRL.LSB_FIRST.get_mirrored_value();
@@ -112,12 +115,15 @@ package apb_coverage_collector_pkg;
                 cg_clk_div   = reg_model.CLK_DIV.DIV.get_mirrored_value();
                 cg_delay     = reg_model.DELAY.get_mirrored_value();
 
-                cg_tx_full   = reg_model.STATUS.TX_FULL.get_mirrored_value();
-                cg_tx_empty  = reg_model.STATUS.TX_EMPTY.get_mirrored_value();
-                cg_rx_full   = reg_model.STATUS.RX_FULL.get_mirrored_value();
-                cg_rx_empty  = reg_model.STATUS.RX_EMPTY.get_mirrored_value();
+                // 2. Use zero-time stealth PEEK to get the live VOLATILE physical state
+                reg_model.STATUS.peek(reg_status, status_val);
+                
+                cg_tx_full   = status_val[1];
+                cg_tx_empty  = status_val[2];
+                cg_rx_full   = status_val[3];
+                cg_rx_empty  = status_val[4];
 
-                // 2. Sample the covergroup using those clean variables
+                // 3. Sample the covergroup using those clean variables
                 apb_Group.sample();
             end
         endtask
