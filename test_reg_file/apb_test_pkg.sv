@@ -150,6 +150,26 @@ package apb_test_pkg;
             phase.drop_objection(this); 
         endtask
     endclass
+    class protocol_sweep_test extends apb_base_test;
+        `uvm_component_utils(protocol_sweep_test)
+        spi_protocol_sweep_seq sweep_seq;
+
+        function new(string name="protocol_sweep_test", uvm_component parent=null);
+            super.new(name,parent); 
+        endfunction
+
+        function void build_phase(uvm_phase phase);
+            super.build_phase(phase);
+            sweep_seq = spi_protocol_sweep_seq::type_id::create("sweep_seq", this);
+        endfunction
+
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
+            phase.raise_objection(this);
+            sweep_seq.start(env.apb_agt.sqr);
+            phase.drop_objection(this); 
+        endtask
+    endclass
 
     class regression_test extends apb_base_test;
         `uvm_component_utils(regression_test)
@@ -209,6 +229,27 @@ package apb_test_pkg;
             phase.raise_objection(this);
             hw_reset_seq.model = env.reg_model;
             hw_reset_seq.start(env.apb_agt.sqr);
+            phase.drop_objection(this); 
+        endtask
+    endclass
+
+    class backdoor_test extends apb_base_test;
+        `uvm_component_utils(backdoor_test)
+        spi_backdoor_seq bd_seq;
+
+        function new(string name="backdoor_test", uvm_component parent=null);
+            super.new(name,parent); 
+        endfunction
+
+        function void build_phase(uvm_phase phase);
+            super.build_phase(phase);
+            bd_seq = spi_backdoor_seq::type_id::create("bd_seq", this);
+        endfunction
+
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase); 
+            phase.raise_objection(this);
+            bd_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
         endtask
     endclass
