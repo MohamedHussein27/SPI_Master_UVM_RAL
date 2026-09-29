@@ -50,6 +50,16 @@ package spi_reg_block_pkg;
             INT_EN   = spi_int_en_reg  ::type_id::create("INT_EN");
             INT_STAT = spi_int_stat_reg::type_id::create("INT_STAT");
             DELAY    = spi_delay_reg   ::type_id::create("DELAY");
+
+            CTRL.build();
+            STATUS.build();
+            TX_DATA.build();
+            RX_DATA.build();
+            CLK_DIV.build();
+            SS_CTRL.build();
+            INT_EN.build();
+            INT_STAT.build();
+            DELAY.build();
     
             // ── Register Configuration (.configure) ───────────────────────
             // Argument 1: parent_block (always 'this' for top-level registers)
