@@ -100,6 +100,9 @@ package spi_regs_pkg;
             RX_EMPTY.configure(this, 1, 4, "RO", 1, 1'b1, 1, 0, 0); // reset=1
             TX_OVF  .configure(this, 1, 5, "RO", 1, 1'b0, 1, 0, 0);
             RX_OVF  .configure(this, 1, 6, "RO", 1, 1'b0, 1, 0, 0);
+
+            // ── NEW: Map the entire 32-bit register to the flat RTL wire ──
+            this.add_hdl_path_slice("status_word", 0, 32);
         endfunction
     endclass
  
