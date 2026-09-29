@@ -85,7 +85,7 @@ package spi_reg_block_pkg;
             apb_map.add_reg(DELAY,    'h20, "RW");
 
             // Base HDL path for the entire block (appended before the register strings)
-            add_hdl_path("dut_wrapper.u_dut.u_regfile", "RTL");
+            add_hdl_path("tb_top.u_dut.u_regfile", "RTL");
             
             lock_model();
         endfunction
