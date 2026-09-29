@@ -53,14 +53,14 @@ package spi_regs_pkg;
             LOOPBACK .configure(this, 1, 5, "RW", 0, 1'b0, 1, 1, 0);
             WIDTH    .configure(this, 2, 6, "RW", 0, 2'b0, 1, 1, 0);
 
-            // ── Backdoor Slices: Map UVM fields directly to RTL variables ──
-            // Arguments: ("RTL_signal_name", starting_bit_in_RTL, bit_width)
-            EN       .add_hdl_path_slice("ctrl_en", 0, 1);
-            MSTR     .add_hdl_path_slice("ctrl_mstr", 0, 1);
-            MODE     .add_hdl_path_slice("ctrl_mode", 0, 2);
-            LSB_FIRST.add_hdl_path_slice("ctrl_lsb_first", 0, 1);
-            LOOPBACK .add_hdl_path_slice("ctrl_loopback", 0, 1);
-            WIDTH    .add_hdl_path_slice("ctrl_width", 0, 2);
+            // ── CORRECTED Backdoor Slices ──
+            // Arguments: ("RTL_signal_name", offset_inside_32b_register, bit_width)
+            this.add_hdl_path_slice("ctrl_en",        0, 1);
+            this.add_hdl_path_slice("ctrl_mstr",      1, 1);
+            this.add_hdl_path_slice("ctrl_mode",      2, 2);
+            this.add_hdl_path_slice("ctrl_lsb_first", 4, 1);
+            this.add_hdl_path_slice("ctrl_loopback",  5, 1);
+            this.add_hdl_path_slice("ctrl_width",     6, 2);
         endfunction
     endclass
  
@@ -186,8 +186,8 @@ package spi_regs_pkg;
             SS_VAL.configure(this, 4, 4, "RW", 0, 4'h0, 1, 1, 0);
 
             // ── Backdoor Slices ──
-            SS_EN .add_hdl_path_slice("ss_en", 0, 4);
-            SS_VAL.add_hdl_path_slice("ss_val", 0, 4);
+            this.add_hdl_path_slice("ss_en", 0, 4);
+            this.add_hdl_path_slice("ss_val", 4, 4);
         endfunction
     endclass
  
