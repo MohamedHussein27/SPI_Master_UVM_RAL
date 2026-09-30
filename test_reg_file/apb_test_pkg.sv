@@ -1,6 +1,8 @@
 package apb_test_pkg;
     import apb_base_test_pkg::*;
     import spi_seq_pkg::*;
+    import spi_slave_seq_pkg::*;
+    import apb_config_obj_pkg::*;
     import uvm_pkg::*;
     `include "uvm_macros.svh"
 
@@ -251,6 +253,46 @@ package apb_test_pkg;
             phase.raise_objection(this);
             bd_seq.start(env.apb_agt.sqr);
             phase.drop_objection(this); 
+        endtask
+    endclass
+
+    // =========================================================================
+    // spi_slave_loopback_test
+    //
+    // The only test in this file that flips spi_agent to UVM_ACTIVE. Every
+    // other test relies on apb_base_test's default (spi_agent=UVM_PASSIVE,
+    // CTRL.LOOPBACK=1 driven from the sequence side). This one runs the SPI
+    // agent's driver/sequencer for real, with CTRL.LOOPBACK=0, so the master
+    // receives whatever spi_slave_response_seq actually drives on MISO.
+    // =========================================================================
+    class spi_slave_loopback_test extends apb_base_test;
+        `uvm_component_utils(spi_slave_loopback_test)
+        spi_full_duplex_vseq      vseq;
+        spi_slave_mode_transfer_seq master_seq;
+
+        function new(string name="spi_slave_loopback_test", uvm_component parent=null);
+            super.new(name,parent);
+        endfunction
+
+        function void build_phase(uvm_phase phase);
+            super.build_phase(phase); // env built, CFG set once with spi_agent=UVM_PASSIVE
+            apb_cfg.spi_agent = UVM_ACTIVE; // flip it for this test only
+            uvm_config_db #(apb_config_obj)::set(this, "*", "CFG", apb_cfg);
+
+            master_seq = spi_slave_mode_transfer_seq::type_id::create("master_seq", this);
+            vseq       = spi_full_duplex_vseq::type_id::create("vseq", this);
+        endfunction
+
+        task main_phase(uvm_phase phase);
+            super.main_phase(phase);
+            phase.raise_objection(this);
+
+            vseq.spi_sqr    = env.spi_agt.sqr;
+            vseq.apb_sqr    = env.apb_agt.sqr;
+            vseq.master_seq = master_seq;
+            vseq.start(null);
+
+            phase.drop_objection(this);
         endtask
     endclass
 
