@@ -19,7 +19,6 @@ interface spi_if (
     // conflicts with the driver, which (when active) only starts writing
     // MISO later, from its own run_phase.
     initial MISO = 1'b0;
-    logic [3:0]  SS_n;
 
     // -------------------------------------------------------------------------
     // Core Configuration & Status (Regfile <-> Core)
