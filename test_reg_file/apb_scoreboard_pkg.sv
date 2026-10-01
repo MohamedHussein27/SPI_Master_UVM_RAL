@@ -80,9 +80,19 @@ package apb_scoreboard_pkg;
             end
 
             if (tr.PRESETn) begin
-                logic [4:0] stat_m = reg_model.INT_STAT.get_mirrored_value()[4:0];
-                logic [4:0] en_m   = reg_model.INT_EN.get_mirrored_value()[4:0];
-                logic       irq_ex = |(stat_m & en_m);
+                uvm_status_e   status;
+                uvm_reg_data_t stat_val;
+                logic [4:0]    stat_m;
+                logic [4:0]    en_m;
+                logic          irq_ex;
+
+                // 1. Use zero-time backdoor peek to get live volatile state
+                reg_model.INT_STAT.peek(status, stat_val);
+                
+                stat_m = stat_val[4:0];
+                en_m   = reg_model.INT_EN.get_mirrored_value()[4:0];
+                irq_ex = |(stat_m & en_m);
+                
                 if (tr.IRQ !== irq_ex)
                     sb_error($sformatf("R16 IRQ=%0b exp=%0b INT_STAT=0x%02h INT_EN=0x%02h",
                         tr.IRQ, irq_ex, stat_m, en_m));
