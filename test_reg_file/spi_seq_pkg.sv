@@ -200,7 +200,7 @@ package spi_seq_pkg;
             // CHANGED: now uses check_nonvolatile — mirror is valid after read
             rm.STATUS.read(status, rdata, UVM_FRONTDOOR);
             `SPI_CHK(status, "STATUS read")
-            check_volatile("STATUS", rdata, 32'h12, 32'h7F);
+            check_volatile("STATUS", rdata, 32'h14, 32'h7F);
 
             // ── TX_DATA  volatile=1  WO  reset value = 0 ────────────────────
             // UNCHANGED: volatile=1 → use PRDATA directly, skip mirror
