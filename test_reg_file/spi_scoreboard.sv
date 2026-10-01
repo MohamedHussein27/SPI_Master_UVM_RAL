@@ -10,11 +10,6 @@
 //   R19 — loopback: when CTRL.LOOPBACK=1, mosi_word must equal miso_word
 //   R20 — SS_n was asserted during the transfer (some bit was low)
 //
-// TX word queue:
-//   The APB scoreboard calls notify_tx_write(wdata) every time it sees
-//   a TX_DATA write.  This feeds the expected MOSI queue so this scoreboard
-//   can verify MOSI data matches what was pushed into the TX FIFO.
-//
 // MOSI word reconstruction:
 //   The monitor always shifts MSB-first into mosi_word.
 //   If LSB_FIRST=1, the scoreboard reverses the bits before comparing.
@@ -61,14 +56,6 @@ package spi_scoreboard_pkg;
             super.connect_phase(phase);
             spi_export.connect(spi_fifo.analysis_export);
             apb_export.connect(apb_fifo.analysis_export);
-        endfunction
-
-        // Called by apb_scoreboard whenever a TX_DATA write is observed
-        function void notify_tx_write(logic [31:0] wdata);
-            tx_queue.push_back(wdata);
-            `uvm_info("SPI_SB",
-                $sformatf("TX queue push: 0x%08h (depth=%0d)", wdata, tx_queue.size()),
-                UVM_HIGH)
         endfunction
 
         // ── Reverse WIDTH bits of a 32-bit word ───────────────────────────
