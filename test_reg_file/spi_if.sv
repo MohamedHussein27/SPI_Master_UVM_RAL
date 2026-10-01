@@ -9,7 +9,16 @@ interface spi_if (
     logic        PRESETn;
     logic        SCLK;
     logic        MOSI;
-    logic         MISO;  // Weak pull-down so it doesn't float when passive
+    logic         MISO;
+    // FIXED: the old comment here claimed a weak pull-down, but nothing
+    // actually drove MISO when the SPI agent is passive — it just floated
+    // at X. Harmless today only because every existing test runs with
+    // CTRL.LOOPBACK=1 (which mux'es MISO out inside spi_core entirely), but
+    // unsafe the moment a passive, non-loopback test exists. A plain
+    // initial-block default is enough: it drives once at time 0 and never
+    // conflicts with the driver, which (when active) only starts writing
+    // MISO later, from its own run_phase.
+    initial MISO = 1'b0;
     logic [3:0]  SS_n;
 
     // -------------------------------------------------------------------------
