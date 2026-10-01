@@ -7,6 +7,11 @@ package spi_seq_item_pkg;
 
         // ── Stimulus (driven by spi_driver — MISO only) ───────────────────
         rand logic MISO;
+        // Set by the driving sequence (not randomized): true only for the
+        // first bit of a transfer. Needed because CPHA=0 modes launch their
+        // first bit at SS_n assertion, before any SCLK edge — the driver
+        // can't infer "first bit" from the pin state alone.
+        bit first_bit;
 
         // ── Observed complete word (assembled by spi_monitor) ─────────────
         logic [31:0] mosi_word;       // assembled from MOSI bits MSB-first
@@ -31,7 +36,8 @@ package spi_seq_item_pkg;
         endfunction
 
         function string convert2string_stimulus();
-            return $sformatf("%s | STIM: MISO=%0b", super.convert2string(), MISO);
+            return $sformatf("%s | STIM: MISO=%0b first_bit=%0b",
+                super.convert2string(), MISO, first_bit);
         endfunction
     endclass
 endpackage
