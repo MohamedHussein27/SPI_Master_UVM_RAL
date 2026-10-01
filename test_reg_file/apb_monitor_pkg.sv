@@ -21,6 +21,7 @@ package apb_monitor_pkg;
 
         task run_phase(uvm_phase phase);
             super.run_phase(phase);
+            @(apb_vif.mon_cb);
             forever begin
                 rsp_seq_item = apb_seq_item::type_id::create("rsp_seq_item");
                 @(apb_vif.mon_cb);
