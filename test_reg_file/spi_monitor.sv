@@ -62,9 +62,13 @@ package spi_monitor_pkg;
                 tr.observed_mode = spi_vif.cfg_mode;
 
                 // ── Sample bits on the correct SCLK edge ──────────────────
-                // CPOL=0 → sample on rising; CPOL=1 → sample on falling
+                // Sample edge is posedge when CPOL==CPHA (modes 0 and 3),
+                // negedge when CPOL!=CPHA (modes 1 and 2). FIXED: this used
+                // to test cfg_mode[1] (CPOL) alone and ignored CPHA, which
+                // happened to be right for modes 0/2 but silently sampled
+                // modes 1/3 on the wrong edge.
                 while (!(&spi_vif.ss_n_drive)) begin
-                    if (spi_vif.cfg_mode[1] == 1'b0)
+                    if (spi_vif.cfg_mode[1] == spi_vif.cfg_mode[0])
                         @(posedge spi_vif.SCLK or posedge spi_vif.ss_n_drive[0]);
                     else
                         @(negedge spi_vif.SCLK or posedge spi_vif.ss_n_drive[0]);
