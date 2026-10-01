@@ -53,7 +53,7 @@ package apb_scoreboard_pkg;
             end
         endtask
 
-        function void check_transaction(apb_seq_item tr);
+        task check_transaction(apb_seq_item tr);
             if (tr.PREADY !== 1'b1)
                 sb_error($sformatf("R22 PREADY=%0b PADDR=0x%02h", tr.PREADY, tr.PADDR));
             else pass_count++;
@@ -107,7 +107,7 @@ package apb_scoreboard_pkg;
                     else pass_count++;
                 end
             end
-        endfunction
+        endtask
 
         function void report_phase(uvm_phase phase);
             super.report_phase(phase);
