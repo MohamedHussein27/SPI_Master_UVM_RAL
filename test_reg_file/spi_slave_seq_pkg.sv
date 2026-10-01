@@ -21,6 +21,7 @@ package spi_slave_seq_pkg;
     import spi_sequencer_pkg::*;
     import spi_seq_pkg::*;
     import spi_reg_block_pkg::*;
+    import spi_virtual_sequencer_pkg::*;
     `include "uvm_macros.svh"
 
     // =========================================================================
@@ -141,25 +142,21 @@ package spi_slave_seq_pkg;
     // =========================================================================
     // spi_full_duplex_vseq — virtual sequence
     //
-    // Two sequencer handles, for two different reasons:
-    //   apb_sqr — passed straight through to master_seq.start(), matching
-    //             this project's existing convention of always giving an
-    //             explicit sequencer to .start() (see apb_test_pkg.sv).
-    //             Register accesses inside master_seq actually route through
-    //             reg_model.apb_map (wired to apb_agt.sqr once in apb_env),
-    //             so this handle mainly keeps the sequence tree/reporting
-    //             correct — it doesn't change which sequencer the reg items
-    //             travel over.
-    //   spi_sqr — the handle that actually matters here: slave_seq is a
-    //             plain uvm_sequence #(spi_seq_item), not RAL-backed, so it
-    //             has no other way to reach spi_driver.
+    // `uvm_declare_p_sequencer(spi_virtual_sequencer) declares a p_sequencer
+    // handle of that type and $casts it from whatever sequencer this vseq is
+    // started on. That cast is why vseq.start() below MUST be called with
+    // env.v_sqr specifically — starting it on anything else (env.apb_agt.sqr,
+    // null, ...) makes the cast fail and the sequence fatals in pre_body().
+    //
+    // Once cast, p_sequencer.apb_sqr and p_sequencer.spi_sqr are exactly the
+    // handles apb_env wired up in connect_phase — no need to pass them in by
+    // hand anymore.
     // =========================================================================
     class spi_full_duplex_vseq extends uvm_sequence;
         `uvm_object_utils(spi_full_duplex_vseq)
+        `uvm_declare_p_sequencer(spi_virtual_sequencer)
 
-        spi_sequencer       spi_sqr;    // set by the test before .start()
-        uvm_sequencer_base  apb_sqr;    // set by the test before .start()
-        spi_base_seq        master_seq; // set by the test before .start()
+        spi_base_seq master_seq; // set by the test before .start()
 
         function new(string name = "spi_full_duplex_vseq");
             super.new(name);
@@ -170,10 +167,10 @@ package spi_slave_seq_pkg;
             slave_seq = spi_slave_response_seq::type_id::create("slave_seq");
 
             fork
-                slave_seq.start(spi_sqr);   // runs for the life of the test
+                slave_seq.start(p_sequencer.spi_sqr); // runs for the life of the test
             join_none
 
-            master_seq.start(apb_sqr);      // drives via RAL; ends the vseq when done
+            master_seq.start(p_sequencer.apb_sqr);    // drives via RAL; ends the vseq when done
         endtask
     endclass
 endpackage

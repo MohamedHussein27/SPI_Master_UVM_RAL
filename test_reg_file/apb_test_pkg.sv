@@ -287,10 +287,9 @@ package apb_test_pkg;
             super.main_phase(phase);
             phase.raise_objection(this);
 
-            vseq.spi_sqr    = env.spi_agt.sqr;
-            vseq.apb_sqr    = env.apb_agt.sqr;
             vseq.master_seq = master_seq;
-            vseq.start(null);
+            vseq.start(env.v_sqr); // MUST be v_sqr — p_sequencer's $cast in
+                                    // pre_body() requires exactly this type
 
             phase.drop_objection(this);
         endtask
