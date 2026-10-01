@@ -90,7 +90,7 @@ module tb_top;
         uvm_config_db #(virtual apb_if)::set(null, "*", "apb_V", apbif);
         uvm_config_db #(virtual spi_if)::set(null, "*", "spi_V", spiif);
         
-        run_test("sanity_test");
+        run_test("");
     end
 
 endmodule
